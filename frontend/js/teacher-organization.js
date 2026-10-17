@@ -95,3 +95,33 @@ async function loadOverview() {
 }
 
 loadOverview();
+
+const deleteOrgBtn = document.getElementById('deleteOrgBtn');
+if (deleteOrgBtn) {
+    deleteOrgBtn.addEventListener('click', async () => {
+        const orgName = document.getElementById('organizationName').textContent;
+        if (!confirm(`Are you sure you want to delete "${orgName}"? All members and groups will also be deleted.`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`http://localhost:5000/api/organizations/${encodeURIComponent(organizationId)}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.success) {
+                window.location.href = 'teacher-dashboard.html';
+            } else {
+                alert('Failed to delete organization: ' + result.message);
+            }
+        } catch (err) {
+            console.error('Error deleting organization:', err);
+            alert('Could not connect to the backend server.');
+        }
+    });
+}

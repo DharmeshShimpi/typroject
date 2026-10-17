@@ -43,6 +43,23 @@ body {
     cursor: pointer;
 }
 
+.delete-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    color: #dc3545;
+    background: transparent;
+    border: 1px solid #dc3545;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.delete-button:hover {
+    color: #fff;
+    background: #dc3545;
+}
+
 .page-shell {
     width: min(1140px, 100%);
     margin: 0 auto;

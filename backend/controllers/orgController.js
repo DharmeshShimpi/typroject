@@ -228,3 +228,62 @@ export const getTeacherOrganizationOverview=async(req,res)=>{
         });
     }
 };
+
+export const deleteOrganization = async (req, res) => {
+    try {
+        const teacherId = req.user.id;
+        const { organizationId } = req.params;
+
+        if (req.user.user_metadata?.role !== 'teacher') {
+            return res.status(403).json({
+                success: false,
+                message: 'Only teachers can delete organizations'
+            });
+        }
+
+        const { data: organization, error: checkError } = await supabase
+            .from('organizations')
+            .select('id')
+            .eq('id', organizationId)
+            .eq('teacher_id', teacherId)
+            .maybeSingle();
+
+        if (checkError) {
+            return res.status(400).json({
+                success: false,
+                message: checkError.message
+            });
+        }
+
+        if (!organization) {
+            return res.status(404).json({
+                success: false,
+                message: 'Organization not found'
+            });
+        }
+
+        const { error: deleteError } = await supabase
+            .from('organizations')
+            .delete()
+            .eq('id', organizationId)
+            .eq('teacher_id', teacherId);
+
+        if (deleteError) {
+            return res.status(400).json({
+                success: false,
+                message: deleteError.message
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Organization deleted successfully'
+        });
+    } catch (err) {
+        console.error('Delete organization error:', err);
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error'
+        });
+    }
+};

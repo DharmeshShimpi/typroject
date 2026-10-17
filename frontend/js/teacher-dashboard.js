@@ -74,39 +74,71 @@ function renderOrganizations(orgs) {
             <div class="card h-100 shadow border-0 rounded-3">
                 <div class="card-body d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <div>
-                            ${org.academic_year} ${org.department}
-                        </div
-
-                        <div>
-                            Organization Code: ${org.join_code}
-                        </div>
-                        <h5 class="card-title fw-bold text-dark mb-1">
-                            ${org.name}
-                        </h5>
-
-                        <p class="card-text text-muted small flex-grow-1">
-                            ${org.description}
-                        </p>
-
-                        <div class="text-muted small mb-3">
-                            Group Size: ${org.min_members} - ${org.max_members} members
-                        </div>
-                        
-                        <a href="organization.html?id=${org.id}" class="btn btn-primary btn-sm w-100">
-                            Open Organization <i class="bi bi-arrow-right ms-1"></i>
-                        </a>
-
-
+                        <span class="badge bg-secondary">${org.academic_year} ${org.department}</span>
+                        <span class="text-muted small">Code: <strong>${org.join_code}</strong></span>
                     </div>
 
+                    <h5 class="card-title fw-bold text-dark mb-1">
+                        ${org.name}
+                    </h5>
+
+                    <p class="card-text text-muted small flex-grow-1">
+                        ${org.description}
+                    </p>
+
+                    <div class="text-muted small mb-3">
+                        Group Size: ${org.min_members} - ${org.max_members} members
+                    </div>
                     
+                    <div class="d-flex gap-2">
+                        <a href="organization.html?id=${org.id}" class="btn btn-primary btn-sm flex-grow-1">
+                            Open Organization <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                        <button class="btn btn-outline-danger btn-sm delete-btn" data-id="${org.id}" data-name="${org.name}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
-        `
-    }).join('')
+        `;
+    }).join('');
+
+    orgContainer.querySelectorAll('.delete-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const orgId = btn.getAttribute('data-id');
+            const orgName = btn.getAttribute('data-name');
+            deleteOrganization(orgId, orgName);
+        });
+    });
 }
+
+async function deleteOrganization(orgId, orgName) {
+    if (!confirm(`Are you sure you want to delete "${orgName}"? All members and groups will also be deleted.`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`http://localhost:5000/api/organizations/${orgId}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+            loadOrganizations();
+        } else {
+            alert('Failed to delete organization: ' + result.message);
+        }
+    } catch (err) {
+        console.error('Error deleting organization:', err);
+        alert('Could not connect to the backend server.');
+    }
+}
+
 
 // create a new organization on form submit
 
@@ -172,3 +204,11 @@ createOrgForm.addEventListener('submit', async (preventRelode) => {
 
 loadOrganizations();
 
+const logoutBtn = document.getElementById('logoutBtn');
+if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '../login.html';
+    });
+}
