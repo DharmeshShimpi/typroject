@@ -15,6 +15,7 @@ app.use(express.json());
 app.get('/', (req, res) => {
     res.json({ message: "Backend running" });
 });
+
 // Authentication endpoint/route
 app.use('/api/auth', authRoutes);
 

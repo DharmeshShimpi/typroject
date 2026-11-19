@@ -173,7 +173,7 @@ export const createGroup = async (req, res) => {
                 message: "You have already created a project in this organization"
             });
         }
- 
+
         const { data: group, error: groupError } = await supabase
             .from('student_groups')
             .insert([{
@@ -190,7 +190,7 @@ export const createGroup = async (req, res) => {
                 message: groupError.message
             });
         }
- 
+
         // add leader to group_members table
         const { error: memberError } = await supabase
             .from('group_members').insert([{
@@ -315,7 +315,7 @@ export const getOrganizationDetails = async (req, res) => {
                 message: "Organization id is required"
             });
         }
-  
+
         const { data: membership, error: membershipError } = await supabase
             .from('organization_members')
             .select('id')
@@ -328,14 +328,14 @@ export const getOrganizationDetails = async (req, res) => {
                 message: membershipError.message
             });
         }
-   
+
         if (!membership) {
             return res.status(403).json({
                 success: false,
                 message: "you are not member of this organization"
             });
         }
-   
+
         const { data: organization, error: orgError } = await supabase
             .from('organizations')
             .select('*')
@@ -347,7 +347,7 @@ export const getOrganizationDetails = async (req, res) => {
                 message: orgError.message
             });
         }
-    
+
         const { data: members, error: memberError } = await supabase
             .from('organization_members')
             .select('student_id,joined_at')
@@ -369,6 +369,434 @@ export const getOrganizationDetails = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Internal Server Error "
+        });
+    }
+};
+export const getInviteableStudents = async (req, res) => {
+    try {
+        if (req.user.user_metadata?.role !== 'student') {
+            return res.status(403).json({
+                success: false,
+                message: "only students can invite group members"
+            });
+        }
+        const { organizationId } = req.params;
+        const { data: group, error: grouperror } = await supabase.from('student_groups').select('id').eq('organization_id', organizationId).eq('created_by', req.user.id).maybeSingle();
+        if (grouperror) {
+            return res.status(400).json({
+                success: false,
+                message: grouperror.message
+            });
+        }
+        if (!group) {
+            return res.status(403).json({
+                success: false,
+                message: 'only the group leader can invite students'
+            });
+        }
+        const { data: organizationMembers, error: organizationError } = await supabase.from('organization_members').select('student_id').eq('organization_id', organizationId);
+        if (organizationError) {
+            return res.status(400).json({
+                success: false,
+                message: organizationError.message
+            });
+        }
+        const [
+            { data: groupMembers, error: groupMembersError },
+            { data: pendingInvitations, error: invitationError }
+        ] = await Promise.all([supabase.from('group_members').select('student_id').eq('organization_id', organizationId),
+        supabase.from('group_invitations').select('invited_student_id').eq('organization_id', organizationId).eq('status', 'pending')
+        ]);
+        if (groupMembersError || invitationError) {
+            return res.status(400).json({
+                success: false,
+                message: groupMembersError?.message || invitationError.message
+            });
+
+        }
+        const unavailableIds = new Set([...groupMembers.map((member) => member.student_id),
+        ...pendingInvitations.map((invitations) => invitations.invited_student_id)
+        ]);
+        const eligibleIds = organizationMembers.map((member) => member.student_id).filter((studentid) => !unavailableIds.has(studentid));
+        if (eligibleIds.length === 0) {
+            return res.status(200).json({ success: true, students: [] });
+
+        }
+        const { data: students, error: profileError } = await supabase.from('student_profiles')
+            .select('id,name,rollno').in('id', eligibleIds);
+
+        if (profileError) {
+            return res.status(400).json({
+                success: false,
+                message: profileError.message
+            });
+        }
+        return res.status(200).json({
+            success: true, students
+        });
+    } catch (error) {
+        console.error('get inviteable students error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'internal server error'
+        });
+    }
+};
+export const inviteStudentToGroup = async (req, res) => {
+    try {
+        if (req.user.user_metadata?.role !== 'student') {
+            return res.status(403).json({
+                success: false,
+                message: 'only students can invite group members'
+            });
+        }
+        const { groupId } = req.params;
+        const { studentId } = req.body;
+        if (studentId === req.user.id || !studentId) {
+            return res.status(403).json({
+                success: false,
+                message: 'select another student to invite'
+            });
+        }
+        const { data: group, error: groupError } = await supabase.from('student_groups').select('id,organization_id,created_by,max_members').eq('id', groupId).maybeSingle();
+        if (groupError) {
+            return res.status(400).json({
+                success: false,
+                message: groupError.message
+            });
+        }
+        if (!group || group.created_by !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: 'only the group leader can invite studnts'
+            });
+        }
+        const { data: organizationMembership, error: organizationError } = await supabase.from('organization_members').select('id').eq('organization_id', group.organization_id).eq('student_id', studentId).maybeSingle();
+        if (organizationError) {
+            return res.status(400).json({
+                success: false,
+                message: organizationError.message
+            });
+        }
+        if (!organizationMembership) {
+            return res.status(400).json({
+                success: false,
+                message: 'this student is not a member of the organization'
+            });
+
+        }
+        const [
+            { data: existingGroupMembership, error: membershipError },
+            { data: existingInvitation, error: invitationCheckError },
+            { data: currentMembers, error: membersError },
+            { data: pendingInvitations, error: pendingError }
+        ] = await Promise.all([
+            supabase
+                .from('group_members')
+                .select('id')
+                .eq('organization_id', group.organization_id)
+                .eq('student_id', studentId)
+                .maybeSingle(),
+            supabase
+                .from('group_invitations')
+                .select('id')
+                .eq('organization_id', group.organization_id)
+                .eq('invited_student_id', studentId)
+                .eq('status', 'pending')
+                .maybeSingle(),
+            supabase
+                .from('group_members')
+                .select('id')
+                .eq('group_id', group.id),
+            supabase
+                .from('group_invitations')
+                .select('id')
+                .eq('group_id', group.id)
+                .eq('status', 'pending')
+        ]);
+        const queryError = membershipError || invitationCheckError || membersError || pendingError;
+        if (queryError) {
+            return res.status(400).json({
+                success: false,
+                message: queryError.message
+            });
+        }
+        if (existingGroupMembership) {
+            return res.status(409).json({
+                success: false,
+                message: 'This student already belongs to a project group'
+            });
+        }
+
+        if (existingInvitation) {
+            return res.status(409).json({
+                success: false,
+                message: 'This student already has a pending invitation'
+            });
+        }
+        const maximumMembers = group.max_members || 3;
+        if (currentMembers.length + pendingInvitations.length >= maximumMembers) {
+            return res.status(409).json({
+                success: false,
+                message: 'Your group has no available spots'
+            });
+        }
+        const { data: invitation, error: insertError } = await supabase
+            .from('group_invitations')
+            .insert([{
+                group_id: group.id,
+                organization_id: group.organization_id,
+                invited_student_id: studentId,
+                invited_by: req.user.id
+            }])
+            .select('id')
+            .single();
+
+        if (insertError) {
+            if (insertError.code === '23505') {
+                return res.status(409).json({
+                    success: false,
+                    message: 'This student already has a pending invitation'
+                });
+            }
+            return res.status(400).json({
+                success: false,
+                message: insertError.message
+            });
+        }
+        return res.status(201).json({
+            success: true,
+            message: 'Invitation sent successfully',
+            invitation
+        });
+    }
+    catch (error) {
+        console.error('Invite student error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error'
+        });
+
+    }
+}
+export const getMyGroupInvitations = async (req, res) => {
+    try {
+
+
+        const { data: invitations, error: invitationError } = await supabase.from('group_invitations')
+            .select('id,group_id,organization_id,invited_by,created_at')
+            .eq('invited_student_id', req.user.id)
+            .eq('status', 'pending').order('created_at', { ascending: false });
+        if (invitationError) {
+            return res.status(400).json({
+                success: false,
+                message: invitationError.message
+            });
+        }
+        if (invitations.length === 0) {
+            return res.status(200).json({
+                success: true, invitations: []
+            });
+        }
+        const groupIds = [...new Set(invitations.map((invitation) => invitation.group_id))];
+        const organizationIds = [...new Set(invitations.map((invitation) => invitation.organization_id))];
+        const inviterIds = [...new Set(invitations.map((invitation) => invitation.invited_by))];
+        const [
+            { data: groups, error: groupsError },
+            { data: organizations, error: organizationsError },
+            { data: inviters, error: invitersError }
+        ] = await Promise.all([
+            supabase.from('student_groups')
+                .select('id, name, project_title')
+                .in('id', groupIds),
+            supabase.from('organizations')
+                .select('id, name')
+                .in('id', organizationIds),
+            supabase.from('student_profiles')
+                .select('id, name')
+                .in('id', inviterIds)
+        ]);
+        const detailsError = groupsError || organizationsError || invitersError;
+        if (detailsError) {
+            return res.status(400).json({
+                success: false,
+                message: detailsError.message
+            });
+        }
+
+        // Maps let us match each invitation to its related records by ID.
+        const groupsById = new Map(groups.map((group) => [group.id, group]));
+        const organizationsById = new Map(
+            organizations.map((organization) => [organization.id, organization])
+        );
+        const invitersById = new Map(inviters.map((inviter) => [inviter.id, inviter]));
+
+        // Return each invitation with the details the dashboard needs to display.
+        const invitationsWithDetails = invitations.map((invitation) => ({
+            ...invitation,
+            group: groupsById.get(invitation.group_id),
+            organization: organizationsById.get(invitation.organization_id),
+            inviter: invitersById.get(invitation.invited_by) || { name: 'Student' }
+        }));
+
+        return res.status(200).json({
+            success: true,
+            invitations: invitationsWithDetails
+        });
+
+    } catch (error) {
+        // Log unexpected server errors and send a generic response to the client.
+        console.error('Get group invitations error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error'
+        });
+    }
+};
+export const respondToGroupInvitation = async (req, res) => {
+    try {
+        if (req.user.user_metadata?.role !== 'student') {
+            return res.status(403).json({
+                success: false,
+                message: 'Only students can respond to group invitations'
+            });  }
+        const { invitationId } = req.params;
+        const { action } = req.body;
+        if (!['accept', 'decline'].includes(action)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Action must be accept or decline'
+            }); }
+        // Only allow this student to respond to their own pending invitation.
+        const { data: invitation, error: invitationError } = await supabase
+            .from('group_invitations').select('id, group_id, organization_id').eq('id', invitationId).eq('invited_student_id', req.user.id).eq('status', 'pending').maybeSingle();
+        if (invitationError) {
+            return res.status(400).json({
+                success: false,
+                message: invitationError.message
+            });}
+        if (!invitation) {
+            return res.status(404).json({
+                success: false,
+                message: 'Pending invitation not found'
+            });}
+        if (action === 'decline') {
+            const { data: updatedInvitation, error: updateError } = await supabase
+                .from('group_invitations')
+                .update({
+                    status: 'declined',
+                    responded_at: new Date().toISOString()
+                })
+                .eq('id', invitation.id)
+                .eq('invited_student_id', req.user.id)
+                .eq('status', 'pending')
+                .select('id')
+                .maybeSingle();
+            if (updateError) {
+                return res.status(400).json({
+                    success: false,
+                    message: updateError.message
+                }); }
+            if (!updatedInvitation) {
+                return res.status(409).json({
+                    success: false,
+                    message: 'This invitation has already been answered'
+                });
+            }
+            return res.status(200).json({
+                success: true,
+                message: 'Invitation declined'
+            });
+        }
+        const { data: group, error: groupError } = await supabase
+            .from('student_groups')
+            .select('id, max_members')
+            .eq('id', invitation.group_id)
+            .maybeSingle();
+        if (groupError) {
+            return res.status(400).json({
+                success: false,
+                message: groupError.message
+            });
+        }
+        if (!group) {
+            return res.status(404).json({
+                success: false,
+                message: 'Project group not found'
+            });
+        }
+        const { count: memberCount, error: countError } = await supabase
+            .from('group_members')
+            .select('id', { count: 'exact', head: true })
+            .eq('group_id', group.id);
+
+        if (countError) {
+            return res.status(400).json({
+                success: false,
+                message: countError.message
+            });
+        }
+        const maxMembers = group.max_members || 3;
+        if (memberCount >= maxMembers) {
+            return res.status(409).json({
+                success: false,
+                message: 'This group is already full'
+            });
+        }
+        const { data: newMembership, error: insertError } = await supabase
+            .from('group_members')
+            .insert({
+                group_id: group.id,
+                organization_id: invitation.organization_id,
+                student_id: req.user.id
+            })
+            .select('id')
+            .single();
+        if (insertError) {
+            return res.status(409).json({
+                success: false,
+                message: insertError.message
+            });
+        }
+        const { data: updatedInvitation, error: updateError } = await supabase
+            .from('group_invitations')
+            .update({
+                status: 'accepted',
+                responded_at: new Date().toISOString()
+            })
+            .eq('id', invitation.id)
+            .eq('invited_student_id', req.user.id)
+            .eq('status', 'pending')
+            .select('id')
+            .maybeSingle();
+        if (updateError || !updatedInvitation) {
+            // Remove the membership if the invitation could not be updated.
+            const { error: rollbackError } = await supabase
+                .from('group_members')
+                .delete()
+                .eq('id', newMembership.id);
+
+            if (rollbackError) {
+                console.error('Could not undo group membership:', rollbackError);
+                return res.status(500).json({
+                    success: false,
+                    message: 'Invitation update failed and membership cleanup also failed'
+                });
+            }
+            return res.status(updateError ? 400 : 409).json({
+                success: false,
+                message: updateError?.message || 'This invitation has already been answered'
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: 'Invitation accepted'
+        });
+    } catch (error) {
+        console.error('Respond to group invitation error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error'
         });
     }
 };

@@ -117,7 +117,6 @@ export const getTeacherOrganizationOverview=async(req,res)=>{
                 success:false,
                 message:'only teachers can view this organization'
             });
-
         }
         const {organizationId}=req.params;
         const {data:organization,error: organizationError}=await supabase
@@ -286,4 +285,4 @@ export const deleteOrganization = async (req, res) => {
             message: 'Internal server error'
         });
     }
-};
+};

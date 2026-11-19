@@ -21,7 +21,7 @@ if (logoutBtn) {
         window.location.href = '../login.html';
     });
 }
-
+let currentGroupId = null;
 const loadingIndicator = document.getElementById('loadingIndicator');
 const createProjectCard = document.getElementById('createProjectCard');
 const createProjectForm = document.getElementById('createProjectForm');
@@ -37,29 +37,34 @@ const displayProjectDesc = document.getElementById('displayProjectDesc');
 const inviteMembersBtn = document.getElementById('inviteMembersBtn');
 const projectMembersList = document.getElementById('projectMembersList');
 
+const inviteModal = document.getElementById('inviteMembersModal');
+const inviteStudentSelect = document.getElementById('inviteStudentSelect');
+const inviteStudentForm = document.getElementById('inviteStudentForm');
+const inviteError = document.getElementById('inviteError');
+const sendInviteBtn = document.getElementById('sendInviteBtn');
+
 function showProjectDetails(project, isLeader, members) {
     if (!project) return;
 
+    currentGroupId = project.id;
+
     displayProjectTitle.textContent = project.project_title;
     displayGroupName.textContent = project.name;
-    displayProjectDesc.textContent = project.description || 'No description provided.';
+    displayProjectDesc.textContent =
+        project.description || 'No description provided.';
 
-    // Show invite button only to leader
-    if (isLeader) {
-        inviteMembersBtn.classList.remove('d-none');
-    } else {
-        inviteMembersBtn.classList.add('d-none');
-    }
+    inviteMembersBtn.classList.toggle('d-none', !isLeader);
 
-    // Render group members with leader's name and roll no
-    if (projectMembersList && Array.isArray(members)) {
-        projectMembersList.innerHTML = members.map(m => `
+    if (Array.isArray(members)) {
+        projectMembersList.innerHTML = members.map(member => `
             <div class="d-flex justify-content-between align-items-center p-2 border rounded-3 bg-light">
                 <div>
-                    <span class="fw-semibold">${m.name}</span>
-                    ${m.rollno ? `<span class="text-muted small ms-2">(Roll No: ${m.rollno})</span>` : ''}
+                    <span class="fw-semibold">${member.name}</span>
+                    ${member.rollno
+                ? `<span class="text-muted small ms-2">(Roll No: ${member.rollno})</span>`
+                : ''}
                 </div>
-                ${m.isLeader ? 'Leader' : 'Member'}
+                ${member.isLeader ? 'Leader' : 'Member'}
             </div>
         `).join('');
     }
@@ -67,6 +72,114 @@ function showProjectDetails(project, isLeader, members) {
     createProjectCard.classList.add('d-none');
     projectDetailsCard.classList.remove('d-none');
 }
+
+inviteModal.addEventListener('show.bs.modal', async () => {
+    inviteStudentSelect.innerHTML =
+        '<option value="">Loading students...</option>';
+    inviteStudentSelect.disabled = true;
+    inviteError.textContent = '';
+    inviteError.classList.add('d-none');
+
+    try {
+        const response = await fetch(
+            `http://localhost:5000/api/students/organization-details/${encodeURIComponent(organizationId)}/inviteable-students`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Could not load students.');
+        }
+
+        if (!Array.isArray(result.students)) {
+            throw new Error('The server returned an invalid student list.');
+        }
+
+        inviteStudentSelect.innerHTML =
+            '<option value="">Choose a student</option>';
+
+        result.students.forEach(student => {
+            const option = document.createElement('option');
+            option.value = student.id;
+            option.textContent =
+                `${student.name} (${student.rollno || 'no roll number'})`;
+            inviteStudentSelect.appendChild(option);
+        });
+
+        if (result.students.length === 0) {
+            inviteStudentSelect.innerHTML =
+                '<option value="">No eligible students</option>';
+        } else {
+            inviteStudentSelect.disabled = false;
+        }
+    } catch (error) {
+        inviteStudentSelect.innerHTML =
+            '<option value="">Could not load students</option>';
+        inviteError.textContent = error.message;
+        inviteError.classList.remove('d-none');
+    }
+});
+
+inviteStudentForm.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const studentId = inviteStudentSelect.value;
+    inviteError.textContent = '';
+    inviteError.classList.add('d-none');
+
+    if (!currentGroupId || !studentId) {
+        inviteError.textContent = 'Choose a student to invite.';
+        inviteError.classList.remove('d-none');
+        return;
+    }
+
+    sendInviteBtn.disabled = true;
+    sendInviteBtn.textContent = 'Sending...';
+
+    try {
+        const response = await fetch(
+            `http://localhost:5000/api/students/groups/${encodeURIComponent(currentGroupId)}/invitations`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ studentId })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Could not send invitation.');
+        }
+
+        bootstrap.Modal.getOrCreateInstance(inviteModal).hide();
+        inviteStudentForm.reset();
+
+        Toastify({
+            text: result.message || 'Invitation sent successfully.',
+            duration: 3000,
+            gravity: 'top',
+            position: 'right',
+            style: { background: '#00b09b', borderRadius: '10px' }
+        }).showToast();
+    } catch (error) {
+        inviteError.textContent =
+            error.message || 'Could not connect to the backend.';
+        inviteError.classList.remove('d-none');
+    } finally {
+        sendInviteBtn.disabled = false;
+        sendInviteBtn.textContent = 'Send invite';
+    }
+});
+
 
 async function loadMyProject() {
     if (loadingIndicator) loadingIndicator.classList.remove('d-none');

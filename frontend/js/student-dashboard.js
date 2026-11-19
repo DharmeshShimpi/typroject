@@ -1,22 +1,17 @@
 const token = localStorage.getItem('token');
 const savedUser = localStorage.getItem('user');
 const user = savedUser ? JSON.parse(savedUser) : null;
-
 if (!token || !user) {
     window.location.href = '../login.html';
 }
-
 const studentNameDisplay = document.getElementById('studentNameDisplay');
 const welcomeName = document.getElementById('welcomename');
-
 if (studentNameDisplay) {
     studentNameDisplay.innerHTML = `<i class="bi bi-person-circle me-1"></i> ${user.name || 'Student'}`;
 }
-
 if (welcomeName) {
     welcomeName.textContent = user.name || 'Student';
 }
-
 const logoutBtn = document.getElementById('logoutBtn');
 if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
@@ -25,13 +20,123 @@ if (logoutBtn) {
         window.location.href = '../login.html';
     });
 }
-
 const joinOrgForm = document.getElementById('joinOrgForm');
 const orgCodeInput = document.getElementById('orgCode');
 const emptyState = document.getElementById('emptyState');
 const orgContainer = document.getElementById('orgContainer');
 const joinBtn = document.getElementById('joinBtn');
+const invitationMessage = document.getElementById('invitationMessage');
+const invitationList = document.getElementById('invitationList');
 
+async function loadGroupInvitations() {
+    invitationMessage.textContent = 'Loading invitations...';
+    invitationList.replaceChildren();
+
+    try {
+        const response = await fetch(
+            'http://localhost:5000/api/students/group-invitations',
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Could not load invitations.');
+        }
+
+        renderGroupInvitations(result.invitations || []);
+    } catch (error) {
+        invitationMessage.textContent = error.message;
+    }
+}
+
+function renderGroupInvitations(invitations) {
+    invitationList.replaceChildren();
+
+    if (invitations.length === 0) {
+        invitationMessage.textContent = 'You have no pending group invitations.';
+        return;
+    }
+
+    invitationMessage.textContent = '';
+
+    invitations.forEach((invitation) => {
+        const card = document.createElement('article');
+        card.className = 'card p-3';
+
+        const details = document.createElement('p');
+        details.className = 'mb-3';
+        details.textContent =
+            `${invitation.inviter?.name || 'A student'} invited you to ` +
+            `${invitation.group?.project_title || invitation.group?.name || 'a project'} ` +
+            `in ${invitation.organization?.name || 'an organization'}.`;
+
+        const acceptButton = document.createElement('button');
+        acceptButton.type = 'button';
+        acceptButton.className = 'btn btn-success btn-sm me-2';
+        acceptButton.textContent = 'Accept';
+        acceptButton.addEventListener('click', () => {
+            respondToGroupInvitation(invitation.id, 'accept', card);
+        });
+
+        const declineButton = document.createElement('button');
+        declineButton.type = 'button';
+        declineButton.className = 'btn btn-outline-secondary btn-sm';
+        declineButton.textContent = 'Decline';
+        declineButton.addEventListener('click', () => {
+            respondToGroupInvitation(invitation.id, 'decline', card);
+        });
+
+        card.append(details, acceptButton, declineButton);
+        invitationList.appendChild(card);
+    });
+}
+
+async function respondToGroupInvitation(invitationId, action, card) {
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach((button) => {
+        button.disabled = true;
+    });
+
+    try {
+        const response = await fetch(
+            `http://localhost:5000/api/students/group-invitations/${encodeURIComponent(invitationId)}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ action })
+            }
+        );
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Could not respond to invitation.');
+        }
+
+        Toastify({
+            text: result.message,
+            duration: 3000,
+            gravity: 'top',
+            position: 'right'
+        }).showToast();
+
+        await loadGroupInvitations();
+    } catch (error) {
+        buttons.forEach((button) => {
+            button.disabled = false;
+        });
+
+        Toastify({
+            text: error.message,
+            duration: 3000,
+            gravity: 'top',
+            position: 'right',
+            style: { background: '#ff2134' }
+        }).showToast();
+    }
+}
 
 async function loadOrganizations() {
     if (emptyState) emptyState.classList.add('d-none');

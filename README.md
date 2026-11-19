@@ -11,4 +11,4 @@
 - `app.use(cors({origin: 'https://our-project-name.vercel.app'}));`
 - this is basic browser level security. we should not only rely on this because anyone can use cURL or Postman to bypass CORS.
 
-3. Tanuja added modularity to code files. Clear separation of concern. Like backend auth controls are properly separated at ./controllers/authControllers keeping server.js file clean and small. This way code in more maintainable and readable.
+3. Tanuarated at ./controllers/authControllers keeping ja added modularity to code files. Clear separation of concern. Like backend auth controls are properly sepserver.js file clean and small. This way code in more maintainable and readable.
