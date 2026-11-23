@@ -264,6 +264,7 @@ if (joinOrgForm) {
                 joinOrgForm.reset();
 
                 loadOrganizations();
+loadGroupInvitations();
 
             } else {
                 Toastify({
@@ -293,3 +294,4 @@ if (joinOrgForm) {
 }
 
 loadOrganizations();
+loadGroupInvitations();

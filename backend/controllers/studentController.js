@@ -237,21 +237,58 @@ export const getMyProject = async (req, res) => {
             });
         }
 
-        const { data: group, error: groupError } = await supabase
-            .from('student_groups')
-            .select('*')
+        // 1. Check if the student is a member of any group in this organization (via group_members)
+        const { data: membershipRow, error: membershipError } = await supabase
+            .from('group_members')
+            .select('group_id')
             .eq('organization_id', organizationId)
-            .eq('created_by', student_id)
+            .eq('student_id', student_id)
             .maybeSingle();
 
-        if (groupError) {
+        if (membershipError) {
             return res.status(400).json({
                 success: false,
-                message: groupError.message
+                message: membershipError.message
             });
         }
 
-        if (group) {
+        let groupId = membershipRow ? membershipRow.group_id : null;
+
+        // 2. Fallback check: if not in group_members, check if student created a group
+        if (!groupId) {
+            const { data: createdGroup, error: createdError } = await supabase
+                .from('student_groups')
+                .select('id')
+                .eq('organization_id', organizationId)
+                .eq('created_by', student_id)
+                .maybeSingle();
+
+            if (createdError) {
+                return res.status(400).json({
+                    success: false,
+                    message: createdError.message
+                });
+            }
+
+            if (createdGroup) {
+                groupId = createdGroup.id;
+            }
+        }
+
+        if (groupId) {
+            const { data: group, error: groupError } = await supabase
+                .from('student_groups')
+                .select('*')
+                .eq('id', groupId)
+                .maybeSingle();
+
+            if (groupError || !group) {
+                return res.status(400).json({
+                    success: false,
+                    message: groupError ? groupError.message : 'Project not found'
+                });
+            }
+
             const { data: memberRows } = await supabase
                 .from('group_members')
                 .select('student_id')
@@ -271,20 +308,32 @@ export const getMyProject = async (req, res) => {
                     rollno: p.rollno,
                     isLeader: p.id === group.created_by
                 }));
+
+                // Fallback if profiles is empty or table doesn't have names
+                if (members.length === 0) {
+                    members = memberRows.map(m => ({
+                        id: m.student_id,
+                        name: m.student_id === student_id ? (req.user.user_metadata?.name || 'You') : 'Student',
+                        rollno: m.student_id === student_id ? (req.user.user_metadata?.rollno || '') : '',
+                        isLeader: m.student_id === group.created_by
+                    }));
+                }
             } else {
                 members = [{
                     id: student_id,
                     name: req.user.user_metadata?.name || 'Student',
                     rollno: req.user.user_metadata?.rollno || '',
-                    isLeader: true
+                    isLeader: student_id === group.created_by
                 }];
             }
+
+            const isLeader = group.created_by === student_id;
 
             return res.status(200).json({
                 success: true,
                 hasProject: true,
                 project: group,
-                isLeader: true,
+                isLeader,
                 members
             });
         }
@@ -603,33 +652,41 @@ export const getMyGroupInvitations = async (req, res) => {
         const inviterIds = [...new Set(invitations.map((invitation) => invitation.invited_by))];
         const [
             { data: groups, error: groupsError },
-            { data: organizations, error: organizationsError },
-            { data: inviters, error: invitersError }
+            { data: organizations, error: organizationsError }
         ] = await Promise.all([
             supabase.from('student_groups')
                 .select('id, name, project_title')
                 .in('id', groupIds),
             supabase.from('organizations')
                 .select('id, name')
-                .in('id', organizationIds),
-            supabase.from('student_profiles')
-                .select('id, name')
-                .in('id', inviterIds)
+                .in('id', organizationIds)
         ]);
-        const detailsError = groupsError || organizationsError || invitersError;
-        if (detailsError) {
+
+        if (groupsError || organizationsError) {
             return res.status(400).json({
                 success: false,
-                message: detailsError.message
+                message: groupsError?.message || organizationsError?.message
             });
         }
 
+        // Try getting profile names, but do not fail if student_profiles table does not exist
+        let inviters = [];
+        try {
+            const { data: inviterProfiles } = await supabase
+                .from('student_profiles')
+                .select('id, name')
+                .in('id', inviterIds);
+            if (inviterProfiles) inviters = inviterProfiles;
+        } catch (e) {
+            // ignore profile error
+        }
+
         // Maps let us match each invitation to its related records by ID.
-        const groupsById = new Map(groups.map((group) => [group.id, group]));
+        const groupsById = new Map((groups || []).map((group) => [group.id, group]));
         const organizationsById = new Map(
-            organizations.map((organization) => [organization.id, organization])
+            (organizations || []).map((organization) => [organization.id, organization])
         );
-        const invitersById = new Map(inviters.map((inviter) => [inviter.id, inviter]));
+        const invitersById = new Map((inviters || []).map((inviter) => [inviter.id, inviter]));
 
         // Return each invitation with the details the dashboard needs to display.
         const invitationsWithDetails = invitations.map((invitation) => ({
