@@ -4,91 +4,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>landing_page</title>
+    <title>Taskora - Project Management for Teachers & Students</title>
+    <!-- Google Fonts for clean, modern typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Landing Page CSS -->
     <link rel="stylesheet" href="./css/landing.css">
 </head>
 
 <body>
-    <header>
-        <h1> Taskora</h1>
-        <nav>
-            <div class="nav-div">
+
+    <!-- Navigation Bar -->
+    <header class="navbar">
+        <div class="logo">
+            <span class="logo-icon">📚</span> Taskora
+        </div>
+        <nav class="nav-links">
+            <a href="#home">Home</a>
+            <a href="#features">Features</a>
+            <a href="#about">About</a>
+            <a href="login.html" class="nav-btn btn-outline">Login</a>
+            <a href="register.html" class="nav-btn btn-primary">Get Started</a>
+        </nav>
+    </header>
+
+    <!-- Hero Section -->
+    <section id="home" class="hero-section">
+        <div class="hero-content">
+            <span class="badge">Academic Collaboration Made Simple</span>
+            <h1>Manage Projects, <span class="highlight">Collaborate Better.</span></h1>
+            <p class="subtitle">
+                A modern and simple platform designed for teachers and students to manage course projects, form teams, assign tasks, and track real-time progress.
+            </p>
+            <div class="hero-buttons">
+                <a href="register.html" class="btn btn-primary btn-large">🚀 Get Started Free</a>
+                <a href="login.html" class="btn btn-secondary btn-large">Sign In</a>
+            </div>
+        </div>
+        <div class="hero-image">
+            <img src="https://images.pexels.com/photos/3184328/pexels-photo-3184328.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="Students and teacher collaborating on a project">
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="features-section">
+        <div class="section-header">
+            <h2>Everything You Need to Succeed</h2>
+            <p>Designed specifically for classrooms, colleges, and university project batches.</p>
+        </div>
+
+        <div class="feature-grid">
+            <div class="feature-card">
+                <div class="feature-icon">📋</div>
+                <h3>Project Groups</h3>
+                <p>Create batches, setup organizations, and organize project groups effortlessly with custom join codes.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">👥</div>
+                <h3>Team Invitations</h3>
+                <p>Send and accept group invitations seamlessly so students can build their ideal project teams.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📊</div>
+                <h3>Progress Tracking</h3>
+                <p>Teachers can review member status, guide project groups, and keep tabs on deliverables all in one place.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">⏰</div>
+                <h3>Deadline Control</h3>
+                <p>Keep your academic calendar organized, ensure team accountability, and never miss project milestones.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section with Image -->
+    <section id="about" class="about-section">
+        <div class="about-container">
+            <div class="about-image">
+                <img src="https://images.pexels.com/photos/1438081/pexels-photo-1438081.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="University students working together">
+            </div>
+            <div class="about-text">
+                <h2>About Taskora</h2>
+                <p>
+                    Taskora is built to bridge the communication gap between teachers and student groups during final year projects, course submissions, and academic research.
+                </p>
+                <p>
+                    Instead of messy spreadsheets and endless group chats, Taskora gives both students and educators a clean dashboard where groups can be formed, invitations managed, and submissions verified.
+                </p>
+                <div class="about-stats">
+                    <div class="stat-item">
+                        <h4>100%</h4>
+                        <span>Free for Students</span>
+                    </div>
+                    <div class="stat-item">
+                        <h4>Real-Time</h4>
+                        <span>Group Collaboration</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Call to Action Banner -->
+    <section class="cta-banner">
+        <h2>Ready to simplify your academic projects?</h2>
+        <p>Join Taskora today and streamline your team collaboration in minutes.</p>
+        <a href="register.html" class="btn btn-primary btn-large">Create an Account</a>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-logo">
+                <h3>📚 Taskora</h3>
+                <p>Manage projects. Collaborate better.</p>
+            </div>
+            <div class="footer-links">
                 <a href="#home">Home</a>
                 <a href="#features">Features</a>
                 <a href="#about">About</a>
                 <a href="login.html">Login</a>
                 <a href="register.html">Register</a>
             </div>
-        </nav>
-    </header>
-    <section id="home">
-        <div class="text-img">
-            <div class="text">
-                <h1>Manage projects......Collaborate better</h1>
-                <p class="subtitle">A simple platform for teachers and students to manage projects, tasks,
-                    deadlines, and progress.</p><br>
-
-                <button type="submit"><a href="register.html">🚀 Get Started</a></button><button type="submit">
-                    <a href="login.html">Login</a></button>
-            </div>
-            <img src="./images/project_landing.jpeg">
         </div>
-    </section>
-    <section id="features">
-        <h1>Our Features</h1>
-        <p>Everything you need to manage your projects effectively.</p>
-        <div class="feature-container">
-            <div class="feature-card">
-                <h3>📋 Manage Projects</h3>
-                 <p>Create and organize your projects easily.</p>
-            </div>
-            <div class="feature-card">
-                <h3>👥 Team Collaboration</h3>
-                <p>Work together with your team, share tasks, and collaborate easily.</p>
-            </div>
-            <div class="feature-card">
-                <h3>
-                    📊 Track Progress
-                </h3>
-                <p>Monitor project progress and keep track of completed and pending tasks.</p>
-            </div>
-            <div class="feature-card">
-                <h3>
-                    ⏰ Manage Deadlines
-                </h3>
-                <p>Set deadlines and stay organized so important tasks are completed on time.</p>
-            </div>
+        <div class="footer-bottom">
+            <p>© 2026 Taskora - Project Management System. All Rights Reserved.</p>
         </div>
-    </section>
-    <section id="about">
-        <section id="about">
-
-    <h2>About Us</h2>
-
-    <p>
-        Project Management System is a platform designed to help
-        teachers and students manage academic projects efficiently.
-    </p>
-
-    <p>
-        Our goal is to make project collaboration easier by helping
-        users organize tasks, track progress, manage deadlines, and
-        work together effectively.
-    </p>
-
-</section>
-    </section>
-    <footer>
-      <footer>
-    <h3>Project Management System</h3>
-    <p>
-        Manage Projects. Collaborate Better.
-    </p>
-    <p>
-        © 2026 Project Management System. All Rights Reserved.
-    </p>
-</footer>
     </footer>
+
 </body>
 
 </html>

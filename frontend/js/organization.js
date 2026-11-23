@@ -36,6 +36,7 @@ const displayGroupName = document.getElementById('displayGroupName');
 const displayProjectDesc = document.getElementById('displayProjectDesc');
 const inviteMembersBtn = document.getElementById('inviteMembersBtn');
 const projectMembersList = document.getElementById('projectMembersList');
+const openProjectDetailsBtn = document.getElementById('openProjectDetailsBtn');
 
 const inviteModal = document.getElementById('inviteMembersModal');
 const inviteStudentSelect = document.getElementById('inviteStudentSelect');
@@ -284,6 +285,24 @@ if (createProjectForm) {
             createProjectBtn.disabled = false;
             createProjectBtn.innerText = "Create Project";
         }
+    });
+}
+
+if (openProjectDetailsBtn) {
+    openProjectDetailsBtn.addEventListener('click', () => {
+        if (!currentGroupId) {
+            Toastify({
+                text: "Project ID not found.",
+                duration: 2500,
+                gravity: "top",
+                position: "right",
+                style: { background: "#ff2134", borderRadius: "10px" }
+            }).showToast();
+            return;
+        }
+
+        // Navigate to project details page with project and organization id
+        window.location.href = `project-details.html?projectId=${encodeURIComponent(currentGroupId)}&orgId=${encodeURIComponent(organizationId)}`;
     });
 }
 
