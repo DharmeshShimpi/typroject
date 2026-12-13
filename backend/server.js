@@ -5,6 +5,7 @@ import authRoutes from './routes/authRoute.js';
 import orgRoutes from './routes/orgRoute.js';
 import studentRoutes from './routes/studentRoute.js';
 import taskRoutes from './routes/taskRoute.js';
+import submissionRoutes from './routes/submissionRoute.js';
 dotenv.config();
 
 const app = express();
@@ -42,6 +43,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/organizations', orgRoutes);
  app.use('/api/students', studentRoutes);
  app.use('/api/tasks', taskRoutes);
+ app.use('/api/submissions', submissionRoutes);
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
 });

@@ -7,6 +7,7 @@ create table if not exists student_groups (
     created_at timestamp with time zone default now()
 );
 alter table student_groups add column if not exists project_title text;
+alter table student_groups add column if not exists description text;
 create table if not exists group_members (
     id uuid default gen_random_uuid() primary key,
     group_id uuid references student_groups(id) on delete cascade not null,

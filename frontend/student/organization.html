@@ -54,19 +54,19 @@
                             <label for="projectTitle" class="form-label fw-semibold">
                                 Project Title
                             </label>
-                            <input type="text" class="form-control" id="projectTitle" placeholder="e.g. AI-Powered Attendance System" required>
+                            <input type="text" class="form-control" id="projectTitle" maxlength="120" placeholder="e.g. AI-Powered Attendance System" required>
                         </div>
                         <div class="mb-3">
                             <label for="groupName" class="form-label fw-semibold">
                                 Group Name
                             </label>
-                            <input type="text" class="form-control" id="groupName" placeholder="e.g. Tech Innovators" required>
+                            <input type="text" class="form-control" id="groupName" maxlength="80" placeholder="e.g. Tech Innovators" required>
                         </div>
                         <div class="mb-3">
                             <label for="projectDesc" class="form-label fw-semibold">
                                 Project Description
                             </label>
-                            <textarea class="form-control" id="projectDesc" rows="3" placeholder="Briefly describe your project objective and technologies..."></textarea>
+                            <textarea class="form-control" id="projectDesc" rows="3" maxlength="1000" placeholder="Briefly describe your project objective and technologies..."></textarea>
                         </div>
                         <button type="submit" id="createProjectBtn" class="btn btn-primary w-100 fw-semibold">
                          Create Project

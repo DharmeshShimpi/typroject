@@ -1,7 +1,17 @@
+let supabaseClient = null;
 // Check user login
 const token = localStorage.getItem('token');
 const savedUser = localStorage.getItem('user');
 const user = savedUser ? JSON.parse(savedUser) : null;
+console.log("Current URL:", window.location.href);
+console.log("Search Params:", window.location.search);
+const API_URL = "http://localhost:5000/api/tasks";
+
+const headers = {
+    "Content-Type": "application/json",
+    "Authorization": `Bearer ${token}`
+};
+
 
 if (!token || !user) {
     window.location.href = '../login.html';
@@ -11,7 +21,9 @@ if (!token || !user) {
 const urlParams = new URLSearchParams(window.location.search);
 const projectId = urlParams.get('projectId');
 const orgId = urlParams.get('orgId');
-
+console.log("Project ID:", projectId);
+console.log("Organization ID:", orgId);
+console.log("User ID:", user.id);
 // Back button handler
 const backBtn = document.getElementById('backBtn');
 if (backBtn) {
@@ -52,10 +64,305 @@ const taskAssigneeInput = document.getElementById('taskAssignee');
 const taskModalLabel = document.getElementById('taskModalLabel');
 const taskModalElement = document.getElementById('taskModal');
 const taskModal = new bootstrap.Modal(taskModalElement);
+const submissionModalElement = document.getElementById('submissionModal');
+const submissionModal = submissionModalElement
+    ? new bootstrap.Modal(submissionModalElement)
+    : null;
+const submissionForm = document.getElementById('submissionForm');
+const repositoryUrlInput = document.getElementById('repositoryUrl');
+const demoUrlInput = document.getElementById('demoUrl');
+const documentUrlInput = document.getElementById('documentUrl');
+const submissionNotesInput = document.getElementById('submissionNotes');
+const submissionError = document.getElementById('submissionError');
+const saveSubmissionBtn = document.getElementById('saveSubmissionBtn');
+const submitProjectBtn = document.getElementById('submitProjectBtn');
+const withdrawSubmissionBtn = document.getElementById('withdrawSubmissionBtn');
+const submissionStatus = document.getElementById('submissionStatus');
+const submissionLinks = document.getElementById('submissionLinks');
+
+let projectMembers = [];
+
+async function loadProjectMembers() {
+    try {
+        const response = await fetch(
+            `http://localhost:5000/api/students/my-project/${orgId}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Could not load members");
+        }
+
+        projectMembers = result.members || [];
+        if (result.project) {
+            const projectTitle = result.project.project_title || 'Project Tasks';
+            document.getElementById('pageProjectTitle').textContent = projectTitle;
+            document.getElementById('projectTitleDisplay').textContent = projectTitle;
+        }
+
+        taskAssigneeInput.innerHTML =
+            '<option value="">Unassigned</option>';
+
+        projectMembers.forEach(member => {
+            const option = document.createElement("option");
+
+            option.value = member.id;
+            option.textContent = member.name;
+
+            taskAssigneeInput.appendChild(option);
+        });
+
+    } catch (error) {
+        console.error("Error loading members:", error);
+    }
+}
+
+function showSubmissionError(message) {
+    if (!submissionError) return;
+    submissionError.textContent = message;
+    submissionError.classList.remove('d-none');
+}
+
+async function loadSubmission() {
+    if (!projectId) return;
+
+    try {
+        const response = await fetch(
+            `http://localhost:5000/api/submissions/group/${encodeURIComponent(projectId)}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Could not load submission');
+        }
+
+        const submission = result.submission;
+        submissionLinks.replaceChildren();
+
+        if (!submission) {
+            submissionStatus.textContent = 'No submission yet';
+            withdrawSubmissionBtn.classList.add('d-none');
+            submitProjectBtn.textContent = 'Submit Project';
+            return;
+        }
+
+        const labels = {
+            pending: 'Pending teacher review',
+            approved: 'Approved',
+            revision_requested: 'Revision requested',
+            rejected: 'Rejected'
+        };
+        submissionStatus.textContent = labels[submission.status] || submission.status;
+        if (submission.feedback) {
+            submissionStatus.textContent += ` - ${submission.feedback}`;
+        }
+
+        [
+            ['Repository', submission.repository_url],
+            ['Demo', submission.demo_url],
+            ['Document', submission.document_url]
+        ].forEach(([label, url]) => {
+            if (!url) return;
+            const link = document.createElement('a');
+            link.className = 'btn btn-outline-secondary btn-sm me-2';
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = label;
+            submissionLinks.appendChild(link);
+        });
+
+        repositoryUrlInput.value = submission.repository_url || '';
+        demoUrlInput.value = submission.demo_url || '';
+        documentUrlInput.value = submission.document_url || '';
+        submissionNotesInput.value = submission.notes || '';
+        submitProjectBtn.textContent = submission.status === 'approved'
+            ? 'Approved Submission'
+            : 'Update Submission';
+        submitProjectBtn.disabled = submission.status === 'approved';
+        withdrawSubmissionBtn.classList.toggle(
+            'd-none',
+            submission.status === 'approved'
+        );
+    } catch (error) {
+        submissionStatus.textContent = error.message;
+    }
+}
+
+if (submissionForm) {
+    submissionForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (submissionError) {
+            submissionError.classList.add('d-none');
+        }
+
+        saveSubmissionBtn.disabled = true;
+        saveSubmissionBtn.textContent = 'Submitting...';
+
+        try {
+            const response = await fetch(
+                `http://localhost:5000/api/submissions/group/${encodeURIComponent(projectId)}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        repositoryUrl: repositoryUrlInput.value.trim(),
+                        demoUrl: demoUrlInput.value.trim(),
+                        documentUrl: documentUrlInput.value.trim(),
+                        notes: submissionNotesInput.value.trim()
+                    })
+                }
+            );
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Could not submit project');
+            }
+
+            submissionModal.hide();
+            await loadSubmission();
+            Toastify({
+                text: result.message,
+                duration: 3000,
+                gravity: 'top',
+                position: 'right'
+            }).showToast();
+        } catch (error) {
+            showSubmissionError(error.message);
+        } finally {
+            saveSubmissionBtn.disabled = false;
+            saveSubmissionBtn.textContent = 'Submit Project';
+        }
+    });
+}
+
+if (withdrawSubmissionBtn) {
+    withdrawSubmissionBtn.addEventListener('click', async () => {
+        if (!confirm('Withdraw this project submission?')) return;
+
+        try {
+            const submissionResponse = await fetch(
+                `http://localhost:5000/api/submissions/group/${encodeURIComponent(projectId)}`,
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            const submissionResult = await submissionResponse.json();
+            if (!submissionResponse.ok || !submissionResult.submission) {
+                throw new Error(submissionResult.message || 'Submission not found');
+            }
+
+            const response = await fetch(
+                `http://localhost:5000/api/submissions/${encodeURIComponent(submissionResult.submission.id)}`,
+                {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${token}` }
+                }
+            );
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'Could not withdraw submission');
+            }
+
+            await loadSubmission();
+            submitProjectBtn.disabled = false;
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+}
 
 // Tasks list (starts empty)
 let tasks = [];
+async function loadTasks() {
+    try {
+        const response = await fetch(`${API_URL}/${projectId}`, {
+            method: "GET",
+            headers
+        });
 
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message);
+        }
+
+       tasks = result.tasks.map(task => ({
+    ...task,
+    assignee: projectMembers.find(
+        member => member.id === task.assigned_to
+    )?.name || ""
+}));
+        renderTasks();
+
+    } catch (error) {
+        console.error("Error loading tasks:", error);
+    }
+}
+let taskChannel = null;
+function subscribeToTaskChanges() {
+    if (!projectId || !supabaseClient) {
+        throw new Error("Realtime cannot start without a project and Supabase client.");
+    }
+
+    taskChannel = supabaseClient
+        .channel(`tasks-group-${projectId}`)
+        .on(
+            'postgres_changes',
+            {
+                event: '*',
+                schema: 'public',
+                table: 'project_tasks',
+                filter: `group_id=eq.${projectId}`
+            },
+            (payload) => {
+                console.info("Task change received:", payload.eventType);
+                void loadTasks();
+            }
+        )
+        .subscribe((status, error) => {
+            if (status === 'SUBSCRIBED') {
+                console.info("Realtime connected for project tasks.");
+                void loadTasks();
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                console.error("Realtime subscription failed:", error || status);
+            } else if (status === 'CLOSED') {
+                console.info("Realtime subscription closed.");
+            }
+        });
+}
+
+async function initializeRealtime() {
+    const response = await fetch('http://localhost:5000/api/realtime-config');
+    const config = await response.json();
+
+    if (!response.ok || !config.success) {
+        throw new Error(config.message || 'Could not load Supabase configuration.');
+    }
+
+    if (!window.supabase || !config.supabaseUrl || !config.supabasePublishableKey) {
+        throw new Error('Supabase browser client or configuration is unavailable.');
+    }
+
+    supabaseClient = window.supabase.createClient(
+        config.supabaseUrl,
+        config.supabasePublishableKey
+    );
+    await supabaseClient.realtime.setAuth(token);
+    subscribeToTaskChanges();
+}
+
+window.addEventListener('pagehide', () => {
+    if (taskChannel && supabaseClient) {
+        void supabaseClient.removeChannel(taskChannel);
+    }
+});
 // Function to render all tasks into their respective columns
 function renderTasks() {
     // Clear lists
@@ -161,91 +468,109 @@ function openEditTaskModal(task) {
     taskTitleInput.value = task.title;
     taskDescriptionInput.value = task.description || '';
     taskStatusInput.value = task.status;
-    taskAssigneeInput.value = task.assignee || '';
+    taskAssigneeInput.value = task.assigned_to || '';
 
     taskModalLabel.textContent = 'Update Task';
     taskModal.show();
 }
-
 // Handle Form Submission (Create or Update)
-taskForm.addEventListener('submit', (e) => {
+taskForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-
     const id = taskIdInput.value;
     const title = taskTitleInput.value.trim();
     const description = taskDescriptionInput.value.trim();
     const status = taskStatusInput.value;
-    const assignee = taskAssigneeInput.value.trim();
-
     if (!title) return;
-
-    if (id) {
-        // Update existing task
-        const existingTask = tasks.find(t => t.id === id);
-        if (existingTask) {
-            existingTask.title = title;
-            existingTask.description = description;
-            existingTask.status = status;
-            existingTask.assignee = assignee;
+    try {
+        const url = id
+            ? `${API_URL}/${id}`
+            : `${API_URL}/${projectId}`;
+        const response = await fetch(url, {
+            method: id ? "PUT" : "POST",
+            headers,
+            body: JSON.stringify({
+                title,
+                description,
+                status, assigned_to: taskAssigneeInput.value || null
+            })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.message);
         }
-
+        taskModal.hide();
+        await loadTasks();
         Toastify({
-            text: "Task updated successfully!",
+            text: id ? "Task updated!" : "Task created!",
             duration: 2000,
             gravity: "top",
-            position: "right",
-            style: { background: "#00b09b", borderRadius: "8px" }
+            position: "right"
         }).showToast();
-    } else {
-        // Create new task
-        const newTask = {
-            id: Date.now().toString(),
-            title,
-            description,
-            status,
-            assignee
-        };
-        tasks.push(newTask);
-
-        Toastify({
-            text: "Task created successfully!",
-            duration: 2000,
-            gravity: "top",
-            position: "right",
-            style: { background: "#00b09b", borderRadius: "8px" }
-        }).showToast();
+    } catch (error) {
+        console.error(error);
+        alert(error.message);
     }
-
-    taskModal.hide();
-    renderTasks();
 });
-
 // Delete Task
-function deleteTask(id) {
-    if (confirm("Are you sure you want to delete this task?")) {
-        tasks = tasks.filter(t => t.id !== id);
-        renderTasks();
-
+async function deleteTask(id) {
+    if (!confirm("Are you sure you want to delete this task?")) {
+        return;
+    }
+    try {
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: "DELETE",
+            headers
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.message);
+        }
+        await loadTasks();
         Toastify({
-            text: "Task deleted.",
-            duration: 2000,
+            text: "Task deleted successfully!",
+            duration: 2000
+        }).showToast();
+    } catch (error) {
+        console.error(error);
+        alert(error.message);
+    }
+}
+// Quick status update from card dropdown
+async function updateTaskStatus(id, newStatus) {
+    try {
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({
+                status: newStatus
+            })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.message);
+        }
+        await loadTasks();
+    } catch (error) {
+        console.error(error);
+        alert(error.message);
+    }
+}
+// Initial render
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadProjectMembers();
+    await loadSubmission();
+    await loadTasks();
+
+    try {
+        await initializeRealtime();
+    } catch (error) {
+        console.error("Could not initialize Supabase Realtime:", error);
+        Toastify({
+            text: "Live task updates are unavailable. Reload the page to retry.",
+            duration: 5000,
             gravity: "top",
             position: "right",
             style: { background: "#ff2134", borderRadius: "8px" }
         }).showToast();
     }
-}
-
-// Quick status update from card dropdown
-function updateTaskStatus(id, newStatus) {
-    const task = tasks.find(t => t.id === id);
-    if (task) {
-        task.status = newStatus;
-        renderTasks();
-    }
-}
-
-// Initial render
-document.addEventListener('DOMContentLoaded', () => {
-    renderTasks();
 });

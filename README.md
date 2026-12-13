@@ -1,5 +1,15 @@
 # typroject
 
+# Supabase Realtime for project tasks
+
+The project task board subscribes to changes in `public.project_tasks`. For an
+existing Supabase database, run `db/tasks.sql` in the Supabase SQL Editor to add
+the table to the `supabase_realtime` publication.
+
+The backend must have `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` configured.
+The app exposes only these public client settings through `/api/realtime-config`;
+never expose a Supabase service-role key to the browser.
+
 # project logs
 
 1. Tanuja built register, login and landing pages. also wrote landing.css and style.css in frontend folder. push date: 9/8/2026

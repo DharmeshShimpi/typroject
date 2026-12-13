@@ -149,7 +149,7 @@ export const getTeacherOrganizationOverview=async(req,res)=>{
         }
         const {data:groupRows,error:groupError}=await supabase
         .from('student_groups')
-        .select('id, name, created_by, created_at, group_members(student_id, joined_at)')
+        .select('id, name, project_title, description, created_by, created_at, group_members(student_id, joined_at), project_submissions(id, repository_url, demo_url, document_url, notes, status, feedback, submitted_at, reviewed_at)')
         .eq('organization_id', organizationId);
         if(groupError){
             return res.status(400).json({
@@ -187,8 +187,11 @@ export const getTeacherOrganizationOverview=async(req,res)=>{
         const groups = groupRows.map((group) => ({
             id: group.id,
             name: group.name,
+            projectTitle: group.project_title,
+            description: group.description,
             createdBy: group.created_by,
             createdAt: group.created_at,
+            submission: (group.project_submissions || [])[0] || null,
             members: (group.group_members || []).map((member) => {
                 const profile = profileById.get(member.student_id);
 

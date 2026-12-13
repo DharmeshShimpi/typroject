@@ -18,6 +18,51 @@ function safe(value) {
     })[char]);
 }
 
+function renderSubmission(submission) {
+    if (!submission) {
+        return '<p class="text-muted mt-2 mb-0">Not submitted</p>';
+    }
+
+    const statusLabels = {
+        pending: 'Pending review',
+        approved: 'Approved',
+        revision_requested: 'Revision requested',
+        rejected: 'Rejected'
+    };
+    const statusClasses = {
+        pending: 'text-bg-warning',
+        approved: 'text-bg-success',
+        revision_requested: 'text-bg-info',
+        rejected: 'text-bg-danger'
+    };
+
+    const links = [
+        ['Repository', submission.repository_url],
+        ['Demo', submission.demo_url],
+        ['Document', submission.document_url]
+    ].filter(([, url]) => url).map(([label, url]) =>
+        `<a class="me-2" href="${safe(url)}" target="_blank" rel="noopener noreferrer">${safe(label)}</a>`
+    ).join('');
+
+    const buttons = submission.status === 'pending'
+        ? `
+            <button type="button" class="btn btn-success btn-sm review-submission" data-id="${submission.id}" data-status="approved">Approve</button>
+            <button type="button" class="btn btn-warning btn-sm review-submission" data-id="${submission.id}" data-status="revision_requested">Request revision</button>
+            <button type="button" class="btn btn-danger btn-sm review-submission" data-id="${submission.id}" data-status="rejected">Reject</button>
+        `
+        : '';
+
+    return `
+        <div class="mt-3 pt-3 border-top">
+            <span class="badge ${statusClasses[submission.status] || 'text-bg-secondary'}">${safe(statusLabels[submission.status] || submission.status)}</span>
+            ${links ? `<div class="mt-2">${links}</div>` : ''}
+            ${submission.notes ? `<p class="mt-2 mb-1">${safe(submission.notes)}</p>` : ''}
+            ${submission.feedback ? `<p class="mb-2"><strong>Feedback:</strong> ${safe(submission.feedback)}</p>` : ''}
+            ${buttons ? `<div class="d-flex gap-2 mt-2">${buttons}</div>` : ''}
+        </div>
+    `;
+}
+
 async function loadOverview() {
     if (!token || user?.role !== 'teacher') {
         location.href = '../login.html';
@@ -61,13 +106,52 @@ async function loadOverview() {
             ? groups.map(group => `
                 <article class="group-panel">
                     <h3>${safe(group.name)}</h3>
+                    ${group.projectTitle ? `<p><strong>Project:</strong> ${safe(group.projectTitle)}</p>` : ''}
+                    ${group.description ? `<p>${safe(group.description)}</p>` : ''}
                     <p>${(group.members || []).length} students</p>
+                    ${renderSubmission(group.submission)}
                     ${(group.members || []).map(member =>
                 `<div class="group-member">${safe(member.name)} · ${safe(member.rollno || '')}</div>`
             ).join('')}
                 </article>
             `).join('')
             : '<p>No groups yet.</p>';
+
+        document.querySelectorAll('.review-submission').forEach(button => {
+            button.addEventListener('click', async () => {
+                const submissionId = button.dataset.id;
+                const status = button.dataset.status;
+                const defaultPrompt = status === 'revision_requested'
+                    ? 'Describe the changes required'
+                    : status === 'rejected'
+                        ? 'Optional rejection reason'
+                        : 'Optional approval feedback';
+                const feedback = prompt(defaultPrompt, '') || '';
+
+                button.disabled = true;
+                try {
+                    const response = await fetch(
+                        `http://localhost:5000/api/submissions/${encodeURIComponent(submissionId)}/review`,
+                        {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                Authorization: `Bearer ${token}`
+                            },
+                            body: JSON.stringify({ status, feedback })
+                        }
+                    );
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || 'Could not review submission');
+                    }
+                    await loadOverview();
+                } catch (reviewError) {
+                    button.disabled = false;
+                    alert(reviewError.message);
+                }
+            });
+        });
 
         const groupNames = new Map();
         groups.forEach(group => (group.members || []).forEach(member => {

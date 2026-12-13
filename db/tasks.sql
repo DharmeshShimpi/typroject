@@ -18,5 +18,20 @@ create table if not exists project_tasks (
 -- Index for quickly fetching tasks of a project group
 create index if not exists idx_project_tasks_group_id on project_tasks(group_id);
 
+-- Enable Supabase Realtime events for project task changes.
+do $$
+begin
+    if not exists (
+        select 1
+        from pg_publication_tables
+        where pubname = 'supabase_realtime'
+          and schemaname = 'public'
+          and tablename = 'project_tasks'
+    ) then
+        alter publication supabase_realtime add table public.project_tasks;
+    end if;
+end
+$$;
+
 -- Disable RLS (matching existing tables so Express backend can query freely)
 alter table project_tasks disable row level security;

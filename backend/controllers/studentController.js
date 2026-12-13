@@ -126,11 +126,25 @@ export const createGroup = async (req, res) => {
         const { organization_id, project_title, name, group_name, description } = req.body;
         const finalGroupName = (name || group_name || '').trim();
         const finalProjectTitle = (project_title || '').trim();
+        const finalDescription = typeof description === 'string' ? description.trim() : '';
+
+        if (req.user.user_metadata?.role !== 'student') {
+            return res.status(403).json({
+                success: false,
+                message: 'Only students can create projects'
+            });
+        }
 
         if (!organization_id || !finalProjectTitle || !finalGroupName) {
             return res.status(400).json({
                 success: false,
                 message: "Organization ID, project title, and group name are required"
+            });
+        }
+        if (finalProjectTitle.length > 120 || finalGroupName.length > 80 || finalDescription.length > 1000) {
+            return res.status(400).json({
+                success: false,
+                message: "Project title, group name, or description is too long"
             });
         }
 
@@ -153,21 +167,40 @@ export const createGroup = async (req, res) => {
             });
         }
 
-        // check if student has already created a group in this organization
-        const { data: existingGroup, error: existingGroupError } = await supabase
+        const { data: existingMembership, error: existingMembershipError } = await supabase
+            .from('group_members')
+            .select('id')
+            .eq('organization_id', organization_id)
+            .eq('student_id', student_id)
+            .maybeSingle();
+
+        if (existingMembershipError) {
+            return res.status(400).json({
+                success: false,
+                message: existingMembershipError.message
+            });
+        }
+        if (existingMembership) {
+            return res.status(400).json({
+                success: false,
+                message: "You already belong to a project group in this organization"
+            });
+        }
+
+        const { data: existingProject, error: existingProjectError } = await supabase
             .from('student_groups')
             .select('id')
             .eq('organization_id', organization_id)
             .eq('created_by', student_id)
             .maybeSingle();
 
-        if (existingGroupError) {
+        if (existingProjectError) {
             return res.status(400).json({
                 success: false,
-                message: existingGroupError.message
+                message: existingProjectError.message
             });
         }
-        if (existingGroup) {
+        if (existingProject) {
             return res.status(400).json({
                 success: false,
                 message: "You have already created a project in this organization"
@@ -180,7 +213,7 @@ export const createGroup = async (req, res) => {
                 organization_id: organization_id,
                 name: finalGroupName,
                 project_title: finalProjectTitle,
-                description: description ? description.trim() : null,
+                description: finalDescription || null,
                 created_by: student_id
             }])
             .select().single();
@@ -195,9 +228,14 @@ export const createGroup = async (req, res) => {
         const { error: memberError } = await supabase
             .from('group_members').insert([{
                 group_id: group.id,
-                student_id: student_id
+                student_id: student_id,
+                organization_id: organization_id
             }]);
         if (memberError) {
+            await supabase
+                .from('student_groups')
+                .delete()
+                .eq('id', group.id);
             return res.status(400).json({
                 success: false,
                 message: memberError.message
