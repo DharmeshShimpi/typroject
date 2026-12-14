@@ -149,7 +149,7 @@ export const getTeacherOrganizationOverview=async(req,res)=>{
         }
         const {data:groupRows,error:groupError}=await supabase
         .from('student_groups')
-        .select('id, name, project_title, description, created_by, created_at, group_members(student_id, joined_at), project_submissions(id, repository_url, demo_url, document_url, notes, status, feedback, submitted_at, reviewed_at)')
+        .select('id, name, project_title, description, created_by, created_at, group_members(student_id, joined_at)')
         .eq('organization_id', organizationId);
         if(groupError){
             return res.status(400).json({
@@ -157,6 +157,19 @@ export const getTeacherOrganizationOverview=async(req,res)=>{
                 message:groupError.message
             });
         }
+        const {data:submissionRows,error:submissionError}=await supabase
+        .from('project_submissions')
+        .select('id, group_id, repository_url, demo_url, document_url, notes, status, feedback, submitted_at, reviewed_at')
+        .eq('organization_id', organizationId);
+        if(submissionError){
+            return res.status(400).json({
+                success:false,
+                message:submissionError.message
+            });
+        }
+        const submissionByGroupId = new Map(
+            (submissionRows || []).map((submission) => [submission.group_id, submission])
+        );
         const studentIds=memberships.map((membership) => membership.student_id);
         let profiles=[];
         if(studentIds.length>0){
@@ -191,7 +204,7 @@ export const getTeacherOrganizationOverview=async(req,res)=>{
             description: group.description,
             createdBy: group.created_by,
             createdAt: group.created_at,
-            submission: (group.project_submissions || [])[0] || null,
+            submission: submissionByGroupId.get(group.id) || null,
             members: (group.group_members || []).map((member) => {
                 const profile = profileById.get(member.student_id);
 

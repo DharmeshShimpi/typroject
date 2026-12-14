@@ -46,7 +46,7 @@ function renderSubmission(submission) {
 
     const buttons = submission.status === 'pending'
         ? `
-            <button type="button" class="btn btn-success btn-sm review-submission" data-id="${submission.id}" data-status="approved">Approve</button>
+            <button type="button" class="btn btn-success btn-sm review-submission" data-id="${submission.id}" data-status="approved">Accept</button>
             <button type="button" class="btn btn-warning btn-sm review-submission" data-id="${submission.id}" data-status="revision_requested">Request revision</button>
             <button type="button" class="btn btn-danger btn-sm review-submission" data-id="${submission.id}" data-status="rejected">Reject</button>
         `
