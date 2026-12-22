@@ -34,7 +34,7 @@ async function loadOrganizations() {
     }
 
     try {
-        const response = await fetch("http://localhost:5000/api/organizations", {
+        const response = await fetch("https://typroject-huyg.onrender.com/api/organizations", {
             method: 'GET',
             headers: {
                 'Authorization': `Bearer ${token}`
@@ -119,7 +119,7 @@ async function deleteOrganization(orgId, orgName) {
     }
 
     try {
-        const response = await fetch(`http://localhost:5000/api/organizations/${orgId}`, {
+        const response = await fetch(`https://typroject-huyg.onrender.com/api/organizations/${orgId}`, {
             method: 'DELETE',
             headers: {
                 'Authorization': `Bearer ${token}`
@@ -166,7 +166,7 @@ createOrgForm.addEventListener('submit', async (preventRelode) => {
 
 
     try {
-        const response = await fetch('http://localhost:5000/api/organizations', {
+        const response = await fetch('https://typroject-huyg.onrender.com/api/organizations', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

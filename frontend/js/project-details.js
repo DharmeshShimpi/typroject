@@ -5,7 +5,7 @@ const savedUser = localStorage.getItem('user');
 const user = savedUser ? JSON.parse(savedUser) : null;
 console.log("Current URL:", window.location.href);
 console.log("Search Params:", window.location.search);
-const API_URL = "http://localhost:5000/api/tasks";
+const API_URL = "https://typroject-huyg.onrender.com/api/tasks";
 
 const headers = {
     "Content-Type": "application/json",
@@ -85,7 +85,7 @@ let projectMembers = [];
 async function loadProjectMembers() {
     try {
         const response = await fetch(
-            `http://localhost:5000/api/students/my-project/${orgId}`,
+            `https://typroject-huyg.onrender.com/api/students/my-project/${orgId}`,
             {
                 headers: {
                     Authorization: `Bearer ${token}`
@@ -134,7 +134,7 @@ async function loadSubmission() {
 
     try {
         const response = await fetch(
-            `http://localhost:5000/api/submissions/group/${encodeURIComponent(projectId)}`,
+            `https://typroject-huyg.onrender.com/api/submissions/group/${encodeURIComponent(projectId)}`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
         const result = await response.json();
@@ -207,7 +207,7 @@ if (submissionForm) {
 
         try {
             const response = await fetch(
-                `http://localhost:5000/api/submissions/group/${encodeURIComponent(projectId)}`,
+                `https://typroject-huyg.onrender.com/api/submissions/group/${encodeURIComponent(projectId)}`,
                 {
                     method: 'POST',
                     headers: {
@@ -250,7 +250,7 @@ if (withdrawSubmissionBtn) {
 
         try {
             const submissionResponse = await fetch(
-                `http://localhost:5000/api/submissions/group/${encodeURIComponent(projectId)}`,
+                `https://typroject-huyg.onrender.com/api/submissions/group/${encodeURIComponent(projectId)}`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             const submissionResult = await submissionResponse.json();
@@ -259,7 +259,7 @@ if (withdrawSubmissionBtn) {
             }
 
             const response = await fetch(
-                `http://localhost:5000/api/submissions/${encodeURIComponent(submissionResult.submission.id)}`,
+                `https://typroject-huyg.onrender.com/api/submissions/${encodeURIComponent(submissionResult.submission.id)}`,
                 {
                     method: 'DELETE',
                     headers: { Authorization: `Bearer ${token}` }
@@ -339,7 +339,7 @@ function subscribeToTaskChanges() {
 }
 
 async function initializeRealtime() {
-    const response = await fetch('http://localhost:5000/api/realtime-config');
+    const response = await fetch('https://typroject-huyg.onrender.com/api/realtime-config');
     const config = await response.json();
 
     if (!response.ok || !config.success) {

@@ -34,7 +34,7 @@ async function loadGroupInvitations() {
 
     try {
         const response = await fetch(
-            'http://localhost:5000/api/students/group-invitations',
+            'https://typroject-huyg.onrender.com/api/students/group-invitations',
             { headers: { Authorization: `Bearer ${token}` } }
         );
         const result = await response.json();
@@ -99,7 +99,7 @@ async function respondToGroupInvitation(invitationId, action, card) {
 
     try {
         const response = await fetch(
-            `http://localhost:5000/api/students/group-invitations/${encodeURIComponent(invitationId)}`,
+            `https://typroject-huyg.onrender.com/api/students/group-invitations/${encodeURIComponent(invitationId)}`,
             {
                 method: 'PATCH',
                 headers: {
@@ -150,7 +150,7 @@ async function loadOrganizations() {
     }
 
     try {
-        const response = await fetch('http://localhost:5000/api/students/my-organizations', {
+        const response = await fetch('https://typroject-huyg.onrender.com/api/students/my-organizations', {
             method: 'GET',
             headers: {
                 'Authorization': `Bearer ${token}`
@@ -241,7 +241,7 @@ if (joinOrgForm) {
         joinBtn.disabled = true;
 
         try {
-            const response = await fetch('http://localhost:5000/api/students/join-organization', {
+            const response = await fetch('https://typroject-huyg.onrender.com/api/students/join-organization', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

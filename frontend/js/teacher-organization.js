@@ -78,7 +78,7 @@ async function loadOverview() {
 
     try {
         const response = await fetch(
-            `http://localhost:5000/api/organizations/${encodeURIComponent(organizationId)}/overview`,
+            `https://typroject-huyg.onrender.com/api/organizations/${encodeURIComponent(organizationId)}/overview`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
         const result = await response.json();
@@ -131,7 +131,7 @@ async function loadOverview() {
                 button.disabled = true;
                 try {
                     const response = await fetch(
-                        `http://localhost:5000/api/submissions/${encodeURIComponent(submissionId)}/review`,
+                        `https://typroject-huyg.onrender.com/api/submissions/${encodeURIComponent(submissionId)}/review`,
                         {
                             method: 'PATCH',
                             headers: {
@@ -189,7 +189,7 @@ if (deleteOrgBtn) {
         }
 
         try {
-            const response = await fetch(`http://localhost:5000/api/organizations/${encodeURIComponent(organizationId)}`, {
+            const response = await fetch(`https://typroject-huyg.onrender.com/api/organizations/${encodeURIComponent(organizationId)}`, {
                 method: 'DELETE',
                 headers: {
                     'Authorization': `Bearer ${token}`
@@ -208,4 +208,4 @@ if (deleteOrgBtn) {
             alert('Could not connect to the backend server.');
         }
     });
-}
+}

@@ -83,7 +83,7 @@ inviteModal.addEventListener('show.bs.modal', async () => {
 
     try {
         const response = await fetch(
-            `http://localhost:5000/api/students/organization-details/${encodeURIComponent(organizationId)}/inviteable-students`,
+            `https://typroject-huyg.onrender.com/api/students/organization-details/${encodeURIComponent(organizationId)}/inviteable-students`,
             {
                 headers: {
                     Authorization: `Bearer ${token}`
@@ -144,7 +144,7 @@ inviteStudentForm.addEventListener('submit', async event => {
 
     try {
         const response = await fetch(
-            `http://localhost:5000/api/students/groups/${encodeURIComponent(currentGroupId)}/invitations`,
+            `https://typroject-huyg.onrender.com/api/students/groups/${encodeURIComponent(currentGroupId)}/invitations`,
             {
                 method: 'POST',
                 headers: {
@@ -188,7 +188,7 @@ async function loadMyProject() {
     if (projectDetailsCard) projectDetailsCard.classList.add('d-none');
 
     try {
-        const response = await fetch(`http://localhost:5000/api/students/my-project/${organizationId}`, {
+        const response = await fetch(`https://typroject-huyg.onrender.com/api/students/my-project/${organizationId}`, {
             method: 'GET',
             headers: {
                 'Authorization': `Bearer ${token}`
@@ -233,7 +233,7 @@ if (createProjectForm) {
         createProjectBtn.innerText = "Creating Project...";
 
         try {
-            const response = await fetch('http://localhost:5000/api/students/create-project', {
+            const response = await fetch('https://typroject-huyg.onrender.com/api/students/create-project', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
